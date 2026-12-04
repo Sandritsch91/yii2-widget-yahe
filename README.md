@@ -57,7 +57,8 @@ In JavaScript, the editor of a textarea is `yahe.Yahe.getInstance(document.getEl
 | `csrf` | `true` | Send the CSRF token with uploads. |
 | `bootstrapTheme` | `false` | Load yahe's Bootstrap 5 theme. |
 | `bootstrapAsset` | `null` | Bundle with Bootstrap's stylesheet, e.g. `yii\bootstrap5\BootstrapAsset`, so the theme loads after it. |
-| `clientOptions` | `[]` | [yahe options](https://github.com/Sandritsch91/yahe/blob/main/docs/options.md); they win over the properties above. |
+| `defaultClientOptions` | `[]` | Options for every editor of the application, see [Defaults](#defaults). |
+| `clientOptions` | `[]` | [yahe options](https://github.com/Sandritsch91/yahe/blob/main/docs/options.md); they win over the properties above and `defaultClientOptions`. |
 | `clientEvents` | `[]` | Handlers for [yahe events](https://github.com/Sandritsch91/yahe/blob/main/docs/events.md); `this` is the editor. |
 
 ```php
@@ -74,6 +75,44 @@ echo $form->field($model, 'body')->widget(Yahe::class, [
     ],
 ]);
 ```
+
+### Defaults
+
+Set options for every editor in the application config (`config/web.php`, or `common/config/main.php` in the
+advanced template) through the DI container:
+
+```php
+'container' => [
+    'definitions' => [
+        sandritsch91\yii2\yahe\Yahe::class => [
+            'defaultClientOptions' => [
+                'heightMin' => 200,
+                'toolbarSticky' => true,
+                'toolbarButtons' => [['bold', 'italic', 'underline'], ['formatUL', 'formatOL'], ['insertLink', 'insertImage']],
+            ],
+            // widget properties can get defaults the same way
+            'imageUploadUrl' => ['/upload/image'],
+            'bootstrapTheme' => true,
+        ],
+    ],
+],
+```
+
+A widget's properties (`theme`, `language`, `imageUploadUrl`, ...) and its `clientOptions` win over
+`defaultClientOptions`. The options are combined with `ArrayHelper::merge()`: nested options are merged by key
+(`events`, `imageUploadParams`, ...), and lists such as `toolbarButtons` are **appended to**. To replace a list of
+the defaults in one widget, wrap it in `ReplaceArrayValue`:
+
+```php
+use yii\helpers\ReplaceArrayValue;
+
+echo $form->field($model, 'reply')->widget(Yahe::class, [
+    'clientOptions' => ['toolbarButtons' => new ReplaceArrayValue(['bold', 'italic', 'insertLink'])],
+]);
+```
+
+`UnsetArrayValue` removes an option of the defaults. A `language` in `defaultClientOptions` wins over the application
+language.
 
 ### Uploads
 

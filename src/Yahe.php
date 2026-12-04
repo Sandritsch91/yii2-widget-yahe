@@ -40,8 +40,8 @@ class Yahe extends InputWidget
 
     /**
      * @var string|null the language of the editor's UI, e.g. `de-CH`. Only the language without region is used
-     * (`de`); languages yahe does not bundle give English. Defaults to the application language.
-     * A `language` in [[clientOptions]] wins over it.
+     * (`de`); languages yahe does not bundle give English. Defaults to the `language` of
+     * [[defaultClientOptions]], then the application language. A `language` in [[clientOptions]] wins over it.
      */
     public ?string $language = null;
     /**
@@ -77,8 +77,29 @@ class Yahe extends InputWidget
      */
     public bool $csrf = true;
     /**
+     * @var array options for every editor of the application, set through the DI container in the application
+     * config (`config/web.php`, `common/config/main.php`):
+     *
+     * ```php
+     * 'container' => [
+     *     'definitions' => [
+     *         \sandritsch91\yii2\yahe\Yahe::class => [
+     *             'defaultClientOptions' => ['heightMin' => 200, 'toolbarSticky' => true],
+     *         ],
+     *     ],
+     * ],
+     * ```
+     *
+     * The widget's properties ([[theme]], [[imageUploadUrl]], ...) and [[clientOptions]] win over them.
+     * The options are combined with [[ArrayHelper::merge()]]: nested options are merged by key (`events`,
+     * `imageUploadParams`, ...), and lists such as `toolbarButtons` are appended to. To replace a list of the
+     * defaults, wrap it in [[\yii\helpers\ReplaceArrayValue]]:
+     * `'toolbarButtons' => new ReplaceArrayValue(['bold', 'italic'])`.
+     */
+    public array $defaultClientOptions = [];
+    /**
      * @var array options for yahe, see https://github.com/Sandritsch91/yahe/blob/main/docs/options.md.
-     * Use [[JsExpression]] for callbacks.
+     * Use [[JsExpression]] for callbacks. They win over [[defaultClientOptions]].
      */
     public array $clientOptions = [];
     /**
@@ -88,16 +109,6 @@ class Yahe extends InputWidget
      * The textarea also gets DOM `input` and `change` events while the user edits.
      */
     public array $clientEvents = [];
-
-    /**
-     * {@inheritdoc}
-     */
-    public function init(): void
-    {
-        parent::init();
-
-        $this->language ??= Yii::$app->language;
-    }
 
     /**
      * {@inheritdoc}
@@ -124,15 +135,24 @@ class Yahe extends InputWidget
     }
 
     /**
-     * Returns the options passed to yahe: those set through the widget's properties merged with
-     * [[clientOptions]], plus [[clientEvents]] and the CSRF token for uploads.
+     * Returns the options passed to yahe: [[defaultClientOptions]], the options set through the widget's
+     * properties and [[clientOptions]], plus [[clientEvents]] and the CSRF token for uploads.
      */
     public function getClientOptions(): array
     {
         $options = [];
-        $language = static::resolveLanguage($this->language);
+        $language = $this->language;
+        if ($language === null && !array_key_exists('language', $this->defaultClientOptions)) {
+            $language = Yii::$app->language;
+        }
         if ($language !== null) {
-            $options['language'] = $language;
+            $code = static::resolveLanguage($language);
+            if ($code !== null) {
+                $options['language'] = $code;
+            } elseif (array_key_exists('language', $this->defaultClientOptions)) {
+                // the widget's own language is English or not bundled: English, whatever the defaults say
+                $options['language'] = null;
+            }
         }
         if ($this->theme !== null) {
             $options['theme'] = $this->theme;
@@ -143,7 +163,17 @@ class Yahe extends InputWidget
         if ($this->fileUploadUrl !== null) {
             $options['fileUploadURL'] = Url::to($this->fileUploadUrl);
         }
-        $options = ArrayHelper::merge($options, $this->clientOptions);
+        $options = ArrayHelper::merge($this->defaultClientOptions, $options, $this->clientOptions);
+        if (is_string($options['language'] ?? null)) {
+            // e.g. `de-CH` in the options becomes `de`, English needs no translations; other codes are kept
+            // for languages registered in JavaScript
+            $code = $options['language'];
+            $options['language'] = static::resolveLanguage($code)
+                ?? (preg_match('/^en([-_]|$)/i', $code) ? null : $code);
+        }
+        if (array_key_exists('language', $options) && $options['language'] === null) {
+            unset($options['language']);
+        }
 
         foreach ($this->clientEvents as $event => $handler) {
             $options['events'][$event] = $handler instanceof JsExpression ? $handler : new JsExpression($handler);
@@ -181,8 +211,7 @@ class Yahe extends InputWidget
             }
             YaheBootstrap5Asset::register($view);
         }
-        $language = $clientOptions['language'] ?? null;
-        if ($language !== null && $language !== 'en') {
+        if (in_array($clientOptions['language'] ?? null, self::LANGUAGES, true)) {
             $bundle->addI18n();
         }
 

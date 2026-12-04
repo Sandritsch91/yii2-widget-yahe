@@ -18,6 +18,13 @@ new yii\web\Application([
         '@bower' => "$root/vendor/bower-asset",
         '@npm' => "$root/vendor/npm-asset",
     ],
+    'container' => [
+        'definitions' => [
+            sandritsch91\yii2\yahe\Yahe::class => [
+                'defaultClientOptions' => ['toolbarSticky' => true, 'heightMax' => 400],
+            ],
+        ],
+    ],
     'components' => [
         'request' => ['cookieValidationKey' => 'yahe-demo'],
         'assetManager' => ['forceCopy' => true, 'basePath' => __DIR__ . '/assets', 'baseUrl' => '/assets'],

@@ -8,6 +8,8 @@ use sandritsch91\yii2\yahe\YaheAsset;
 use sandritsch91\yii2\yahe\YaheBootstrap5Asset;
 use Yii;
 use yii\base\DynamicModel;
+use yii\helpers\ReplaceArrayValue;
+use yii\helpers\UnsetArrayValue;
 use yii\web\JsExpression;
 use yii\web\View;
 
@@ -90,6 +92,67 @@ class YaheTest extends TestCase
         ]);
 
         $this->assertStringContainsString('{"language":"it","theme":"dark","heightMin":200}', $this->getJs());
+    }
+
+    public function testDefaultClientOptionsFromTheContainer(): void
+    {
+        $this->mockApplication(['container' => ['definitions' => [Yahe::class => ['defaultClientOptions' => [
+            'heightMin' => 300,
+            'theme' => 'dark',
+            'toolbarButtons' => ['bold', 'italic', 'underline'],
+            'pluginsDisabled' => ['video'],
+            'heightMax' => 600,
+            'imageUploadParams' => ['a' => '1'],
+            'events' => ['focus' => new JsExpression('function () { f(); }')],
+        ]]]]]);
+        Yahe::widget([
+            'name' => 'message',
+            'theme' => 'light',
+            'clientOptions' => [
+                'heightMin' => 100,
+                'toolbarButtons' => new ReplaceArrayValue(['bold']),
+                'pluginsDisabled' => ['autosave'],
+                'heightMax' => new UnsetArrayValue(),
+                'imageUploadParams' => ['b' => '2'],
+            ],
+            'clientEvents' => ['blur' => 'function () { b(); }'],
+        ]);
+
+        $this->assertStringContainsString(
+            '{"heightMin":100,"theme":"light","toolbarButtons":["bold"],"pluginsDisabled":["video","autosave"],'
+            . '"imageUploadParams":{"a":"1","b":"2"},'
+            . '"events":{"focus":function () { f(); },"blur":function () { b(); }},"language":"de"}',
+            $this->getJs()
+        );
+    }
+
+    public function testDefaultClientOptionsLanguage(): void
+    {
+        $config = ['container' => ['definitions' => [Yahe::class => ['defaultClientOptions' => ['language' => 'fr-CH']]]]];
+
+        // wins over the application language (de-CH)
+        $this->mockApplication($config);
+        Yahe::widget(['name' => 'a']);
+        $this->assertSame(['language' => 'fr'], $this->getOptions());
+        $this->assertContains('yahe-i18n.umd.js', $this->getBundle(YaheAsset::class)->js);
+
+        // the widget's own language wins over it, English included
+        $this->mockApplication($config);
+        Yahe::widget(['name' => 'b', 'language' => 'it']);
+        $this->assertSame(['language' => 'it'], $this->getOptions());
+
+        $this->mockApplication($config);
+        Yahe::widget(['name' => 'c', 'language' => 'en-US']);
+        $this->assertSame('{}', $this->getOptionsJson());
+        $this->assertSame(['yahe.umd.js'], $this->getBundle(YaheAsset::class)->js);
+    }
+
+    public function testCustomLanguageIsKept(): void
+    {
+        Yahe::widget(['name' => 'a', 'clientOptions' => ['language' => 'sv']]);
+
+        $this->assertSame(['language' => 'sv'], $this->getOptions());
+        $this->assertSame(['yahe.umd.js'], $this->getBundle(YaheAsset::class)->js);
     }
 
     public function testClientEventsAreMergedIntoEvents(): void

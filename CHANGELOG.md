@@ -8,4 +8,6 @@
   other than English.
 - `imageUploadUrl` and `fileUploadUrl` take routes and send the CSRF token along.
 - `clientEvents` for yahe's editor events.
+- `defaultClientOptions` for options shared by every editor, set through the DI container in the application
+  config.
 - Optional Bootstrap 5 theme (`bootstrapTheme`, `bootstrapAsset`).
