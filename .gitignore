@@ -1,0 +1,9 @@
+.idea
+*.iml
+.claude
+/vendor/
+composer.lock
+/tests/runtime/
+/demo/runtime/
+/demo/web/assets/
+.phpunit.result.cache

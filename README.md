@@ -1,0 +1,121 @@
+# yii2-widget-yahe
+
+Yii2 input widget for [yahe](https://github.com/Sandritsch91/yahe) (Yet Another HTML Editor), a dependency-free
+WYSIWYG editor.
+
+## Installation
+
+```bash
+composer require sandritsch91/yii2-widget-yahe
+```
+
+yahe is installed from npm through [asset-packagist](https://asset-packagist.org). If your application does not
+use it yet, add the repository to its `composer.json`:
+
+```json
+"repositories": [
+    {"type": "composer", "url": "https://asset-packagist.org"}
+]
+```
+
+and the `@npm` alias to the application config:
+
+```php
+'aliases' => [
+    '@npm' => '@vendor/npm-asset',
+],
+```
+
+## Usage
+
+```php
+use sandritsch91\yii2\yahe\Yahe;
+
+echo $form->field($model, 'body')->widget(Yahe::class, [
+    'clientOptions' => ['heightMin' => 200],
+]);
+
+echo Yahe::widget(['name' => 'message', 'value' => '<p>Hello</p>']);
+```
+
+The widget renders a `<textarea>`. yahe hides it, builds the editor after it and keeps its value in sync, so the
+form submits the HTML like any other field. `ActiveForm` client validation works as usual: yahe fires `input`
+and `change` on the textarea, so an error clears once the user types and leaves the editor. With the Bootstrap 5
+theme, `is-invalid` / `is-valid` on the textarea (as set by `yii\bootstrap5\ActiveForm`) show on the editor's
+border.
+
+In JavaScript, the editor of a textarea is `yahe.Yahe.getInstance(document.getElementById('...'))`.
+
+### Properties
+
+| Property | Default | Description |
+|---|---|---|
+| `language` | application language | Language of the UI. Only the language without region is used (`de-CH` → `de`). yahe bundles `de`, `es`, `fr`, `it`, `ja`, `nl`, `pl`, `pt` and `zh` (Simplified Chinese); others give English. |
+| `theme` | `null` (light) | `light`, `dark` or `auto` (follows the operating system). |
+| `imageUploadUrl` | `null` | Endpoint for images, a route for `Url::to()`. Without it, images are embedded as data URLs. |
+| `fileUploadUrl` | `null` | Endpoint for file attachments. Without it, yahe does not offer to insert files. |
+| `csrf` | `true` | Send the CSRF token with uploads. |
+| `bootstrapTheme` | `false` | Load yahe's Bootstrap 5 theme. |
+| `bootstrapAsset` | `null` | Bundle with Bootstrap's stylesheet, e.g. `yii\bootstrap5\BootstrapAsset`, so the theme loads after it. |
+| `clientOptions` | `[]` | [yahe options](https://github.com/Sandritsch91/yahe/blob/main/docs/options.md); they win over the properties above. |
+| `clientEvents` | `[]` | Handlers for [yahe events](https://github.com/Sandritsch91/yahe/blob/main/docs/events.md); `this` is the editor. |
+
+```php
+echo $form->field($model, 'body')->widget(Yahe::class, [
+    'imageUploadUrl' => ['/upload/image'],
+    'bootstrapTheme' => true,
+    'bootstrapAsset' => \yii\bootstrap5\BootstrapAsset::class,
+    'clientOptions' => [
+        'toolbarButtons' => [['bold', 'italic', 'underline'], ['formatUL', 'formatOL'], ['insertLink', 'insertImage']],
+        'placeholderText' => 'Write a reply…',
+    ],
+    'clientEvents' => [
+        'contentChanged' => 'function () { console.log(this.html.get()); }',
+    ],
+]);
+```
+
+### Uploads
+
+yahe posts the file as `file` and expects `{"link": "<url>"}` in return:
+
+```php
+public function actionImage(): array
+{
+    Yii::$app->response->format = Response::FORMAT_JSON;
+    $file = UploadedFile::getInstanceByName('file');
+    // validate the file (type, size), then store it
+    $name = Yii::$app->security->generateRandomString() . '.' . $file->extension;
+    $file->saveAs(Yii::getAlias("@webroot/uploads/$name"));
+
+    return ['link' => Yii::getAlias("@web/uploads/$name")];
+}
+```
+
+### Translations and `yii asset/compress`
+
+For languages other than English the widget adds `yahe-i18n.umd.js` (every bundled language, about 37 kB before gzip) to
+`YaheAsset`. To have it in a compressed bundle, set `i18n` in the bundle config used for compressing:
+
+```php
+'bundles' => [
+    sandritsch91\yii2\yahe\YaheAsset::class => ['i18n' => true],
+],
+```
+
+## Security
+
+yahe sanitizes HTML in the browser, but a client can submit anything. Filter the HTML on the server before
+storing or showing it, e.g. with `yii\helpers\HtmlPurifier::process()`.
+
+## Demo and tests
+
+```bash
+composer install
+php -S localhost:8092 -t demo/web
+vendor/bin/phpunit
+```
+
+## License
+
+MIT

@@ -1,0 +1,55 @@
+{
+    "name": "sandritsch91/yii2-widget-yahe",
+    "type": "yii2-extension",
+    "description": "Yii2 input widget for yahe (Yet Another HTML Editor): a dependency-free WYSIWYG editor",
+    "keywords": [
+        "yii2",
+        "widget",
+        "wysiwyg",
+        "html-editor",
+        "rich-text",
+        "editor",
+        "yahe"
+    ],
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Sandritsch91",
+            "email": "sandritsch91@gmail.com"
+        }
+    ],
+    "support": {
+        "source": "https://github.com/Sandritsch91/yii2-widget-yahe",
+        "issues": "https://github.com/Sandritsch91/yii2-widget-yahe/issues"
+    },
+    "minimum-stability": "stable",
+    "require": {
+        "php": ">=8.2",
+        "yiisoft/yii2": "^2.0.49",
+        "npm-asset/sandritsch91--yahe": "^0.2.0"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^11.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "sandritsch91\\yii2\\yahe\\": "src"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "sandritsch91\\yii2\\yahe\\tests\\": "tests"
+        }
+    },
+    "repositories": [
+        {
+            "type": "composer",
+            "url": "https://asset-packagist.org"
+        }
+    ],
+    "config": {
+        "allow-plugins": {
+            "yiisoft/yii2-composer": true
+        }
+    }
+}
