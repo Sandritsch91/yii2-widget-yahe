@@ -34,14 +34,8 @@ use yii\widgets\InputWidget;
 class Yahe extends InputWidget
 {
     /**
-     * Languages bundled with yahe in `yahe-i18n.umd.js`. English is built in.
-     */
-    public const LANGUAGES = ['de', 'es', 'fr', 'it', 'ja', 'nl', 'pl', 'pt', 'zh'];
-
-    /**
-     * @var string|null the language of the editor's UI, e.g. `de-CH`. Only the language without region is used
-     * (`de`); languages yahe does not bundle give English. Defaults to the `language` of
-     * [[defaultClientOptions]], then the application language. A `language` in [[clientOptions]] wins over it.
+     * @var string|null the language of the editor's UI, e.g. `de-CH`; yahe falls back to `de`, then English.
+     * Defaults to the application language. A `language` in [[clientOptions]] wins over it.
      */
     public ?string $language = null;
     /**
@@ -123,37 +117,12 @@ class Yahe extends InputWidget
     }
 
     /**
-     * Returns the yahe language code for a language, or `null` for English and unknown languages.
-     *
-     * @param string $language e.g. `de-CH`, `pt_BR` or `zh-Hant-TW`
-     */
-    public static function resolveLanguage(string $language): ?string
-    {
-        $code = strtolower(preg_split('/[-_]/', $language)[0]);
-
-        return in_array($code, self::LANGUAGES, true) ? $code : null;
-    }
-
-    /**
      * Returns the options passed to yahe: [[defaultClientOptions]], the options set through the widget's
      * properties and [[clientOptions]], plus [[clientEvents]] and the CSRF token for uploads.
      */
     public function getClientOptions(): array
     {
-        $options = [];
-        $language = $this->language;
-        if ($language === null && !array_key_exists('language', $this->defaultClientOptions)) {
-            $language = Yii::$app->language;
-        }
-        if ($language !== null) {
-            $code = static::resolveLanguage($language);
-            if ($code !== null) {
-                $options['language'] = $code;
-            } elseif (array_key_exists('language', $this->defaultClientOptions)) {
-                // the widget's own language is English or not bundled: English, whatever the defaults say
-                $options['language'] = null;
-            }
-        }
+        $options = ['language' => $this->language ?? Yii::$app->language];
         if ($this->theme !== null) {
             $options['theme'] = $this->theme;
         }
@@ -164,16 +133,6 @@ class Yahe extends InputWidget
             $options['fileUploadURL'] = Url::to($this->fileUploadUrl);
         }
         $options = ArrayHelper::merge($this->defaultClientOptions, $options, $this->clientOptions);
-        if (is_string($options['language'] ?? null)) {
-            // e.g. `de-CH` in the options becomes `de`, English needs no translations; other codes are kept
-            // for languages registered in JavaScript
-            $code = $options['language'];
-            $options['language'] = static::resolveLanguage($code)
-                ?? (preg_match('/^en([-_]|$)/i', $code) ? null : $code);
-        }
-        if (array_key_exists('language', $options) && $options['language'] === null) {
-            unset($options['language']);
-        }
 
         foreach ($this->clientEvents as $event => $handler) {
             $options['events'][$event] = $handler instanceof JsExpression ? $handler : new JsExpression($handler);
@@ -211,7 +170,9 @@ class Yahe extends InputWidget
             }
             YaheBootstrap5Asset::register($view);
         }
-        if (in_array($clientOptions['language'] ?? null, self::LANGUAGES, true)) {
+        // English is built in
+        $language = $clientOptions['language'] ?? null;
+        if (is_string($language) && !preg_match('/^en([-_]|$)/i', $language)) {
             $bundle->addI18n();
         }
 

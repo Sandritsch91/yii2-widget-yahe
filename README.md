@@ -50,7 +50,7 @@ In JavaScript, the editor of a textarea is `yahe.Yahe.getInstance(document.getEl
 
 | Property | Default | Description |
 |---|---|---|
-| `language` | application language | Language of the UI. Only the language without region is used (`de-CH` → `de`). yahe bundles `de`, `es`, `fr`, `it`, `ja`, `nl`, `pl`, `pt` and `zh` (Simplified Chinese); others give English. |
+| `language` | application language | Language of the UI, passed to yahe as is; yahe falls back from `de-CH` to `de`, then English. |
 | `theme` | `null` (light) | `light`, `dark` or `auto` (follows the operating system). |
 | `imageUploadUrl` | `null` | Endpoint for images, a route for `Url::to()`. Without it, images are embedded as data URLs. |
 | `fileUploadUrl` | `null` | Endpoint for file attachments. Without it, yahe does not offer to insert files. |
@@ -111,8 +111,8 @@ echo $form->field($model, 'reply')->widget(Yahe::class, [
 ]);
 ```
 
-`UnsetArrayValue` removes an option of the defaults. A `language` in `defaultClientOptions` wins over the application
-language.
+`UnsetArrayValue` removes an option of the defaults. To use another language than the application's, set the
+widget's `language` in the container definition rather than in `defaultClientOptions`.
 
 ### Uploads
 

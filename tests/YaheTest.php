@@ -15,36 +15,11 @@ use yii\web\View;
 
 class YaheTest extends TestCase
 {
-    #[DataProvider('languageProvider')]
-    public function testResolveLanguage(string $language, ?string $expected): void
-    {
-        $this->assertSame($expected, Yahe::resolveLanguage($language));
-    }
-
-    public static function languageProvider(): array
-    {
-        return [
-            ['de', 'de'],
-            ['de-CH', 'de'],
-            ['de_ch', 'de'],
-            ['DE', 'de'],
-            ['pt-BR', 'pt'],
-            ['zh-Hant-TW', 'zh'],
-            ['en', null],
-            ['en-US', null],
-            ['xx', null],
-        ];
-    }
-
     public function testBundledFilesExist(): void
     {
         $dist = Yii::getAlias('@npm/sandritsch91--yahe/dist');
         foreach (['yahe.umd.js', 'yahe-i18n.umd.js', 'yahe.css', 'themes/bootstrap5.css'] as $file) {
             $this->assertFileExists("$dist/$file");
-        }
-        $i18n = file_get_contents("$dist/yahe-i18n.umd.js");
-        foreach (Yahe::LANGUAGES as $code) {
-            $this->assertStringContainsString("$code:{code:`$code`", $i18n, "$code is bundled");
         }
     }
 
@@ -56,7 +31,7 @@ class YaheTest extends TestCase
         $this->assertSame('<textarea id="body" name="DynamicModel[body]" rows="5">&lt;p&gt;Hello &amp; bye&lt;/p&gt;</textarea>', $html);
         $js = $this->getJs();
         $this->assertStringContainsString('document.getElementById("body")', $js);
-        $this->assertStringContainsString('new window.yahe.Yahe(el, {"language":"de"});', $js);
+        $this->assertStringContainsString('new window.yahe.Yahe(el, {"language":"de-CH"});', $js);
     }
 
     public function testRendersTextareaForName(): void
@@ -71,7 +46,7 @@ class YaheTest extends TestCase
         Yii::$app->language = 'en-US';
         Yahe::widget(['name' => 'message', 'id' => 'msg']);
 
-        $this->assertStringContainsString('new window.yahe.Yahe(el, {});', $this->getJs());
+        $this->assertStringContainsString('new window.yahe.Yahe(el, {"language":"en-US"});', $this->getJs());
         $this->assertSame(['yahe.umd.js'], $this->getBundle(YaheAsset::class)->js);
     }
 
@@ -79,7 +54,7 @@ class YaheTest extends TestCase
     {
         Yahe::widget(['name' => 'message', 'language' => 'fr-CH']);
 
-        $this->assertStringContainsString('{"language":"fr"}', $this->getJs());
+        $this->assertSame(['language' => 'fr-CH'], $this->getOptions());
         $this->assertSame(['yahe.umd.js', 'yahe-i18n.umd.js'], $this->getBundle(YaheAsset::class)->js);
     }
 
@@ -121,38 +96,17 @@ class YaheTest extends TestCase
         $this->assertStringContainsString(
             '{"heightMin":100,"theme":"light","toolbarButtons":["bold"],"pluginsDisabled":["video","autosave"],'
             . '"imageUploadParams":{"a":"1","b":"2"},'
-            . '"events":{"focus":function () { f(); },"blur":function () { b(); }},"language":"de"}',
+            . '"events":{"focus":function () { f(); },"blur":function () { b(); }},"language":"de-CH"}',
             $this->getJs()
         );
     }
 
-    public function testDefaultClientOptionsLanguage(): void
+    public function testDefaultLanguageFromTheContainer(): void
     {
-        $config = ['container' => ['definitions' => [Yahe::class => ['defaultClientOptions' => ['language' => 'fr-CH']]]]];
+        $this->mockApplication(['container' => ['definitions' => [Yahe::class => ['language' => 'fr']]]]);
 
-        // wins over the application language (de-CH)
-        $this->mockApplication($config);
         Yahe::widget(['name' => 'a']);
         $this->assertSame(['language' => 'fr'], $this->getOptions());
-        $this->assertContains('yahe-i18n.umd.js', $this->getBundle(YaheAsset::class)->js);
-
-        // the widget's own language wins over it, English included
-        $this->mockApplication($config);
-        Yahe::widget(['name' => 'b', 'language' => 'it']);
-        $this->assertSame(['language' => 'it'], $this->getOptions());
-
-        $this->mockApplication($config);
-        Yahe::widget(['name' => 'c', 'language' => 'en-US']);
-        $this->assertSame('{}', $this->getOptionsJson());
-        $this->assertSame(['yahe.umd.js'], $this->getBundle(YaheAsset::class)->js);
-    }
-
-    public function testCustomLanguageIsKept(): void
-    {
-        Yahe::widget(['name' => 'a', 'clientOptions' => ['language' => 'sv']]);
-
-        $this->assertSame(['language' => 'sv'], $this->getOptions());
-        $this->assertSame(['yahe.umd.js'], $this->getBundle(YaheAsset::class)->js);
     }
 
     public function testClientEventsAreMergedIntoEvents(): void
@@ -168,7 +122,7 @@ class YaheTest extends TestCase
         ]);
 
         $this->assertStringContainsString(
-            '{"events":{"focus":function () { f(); },"contentChanged":function () { c(); },"blur":function () { b(); }}}',
+            '{"language":"en","events":{"focus":function () { f(); },"contentChanged":function () { c(); },"blur":function () { b(); }}}',
             $this->getJs()
         );
     }
@@ -192,15 +146,15 @@ class YaheTest extends TestCase
     public function testNoCsrfTokenWithoutUploadsOrWhenDisabled(): void
     {
         Yahe::widget(['name' => 'a', 'language' => 'en']);
-        $this->assertSame('{}', $this->getOptionsJson());
+        $this->assertSame(['language' => 'en'], $this->getOptions());
 
         $this->mockApplication();
         Yahe::widget(['name' => 'b', 'language' => 'en', 'imageUploadUrl' => '/img', 'csrf' => false]);
-        $this->assertSame(['imageUploadURL' => '/img'], $this->getOptions());
+        $this->assertSame(['language' => 'en', 'imageUploadURL' => '/img'], $this->getOptions());
 
         $this->mockApplication(['components' => ['request' => ['enableCsrfValidation' => false]]]);
         Yahe::widget(['name' => 'c', 'language' => 'en', 'fileUploadUrl' => '/file']);
-        $this->assertSame(['fileUploadURL' => '/file'], $this->getOptions());
+        $this->assertSame(['language' => 'en', 'fileUploadURL' => '/file'], $this->getOptions());
     }
 
     public function testBootstrapTheme(): void
