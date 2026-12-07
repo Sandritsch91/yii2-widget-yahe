@@ -35,7 +35,8 @@ class Yahe extends InputWidget
 {
     /**
      * @var string|null the language of the editor's UI, e.g. `de-CH`; yahe falls back to `de`, then English.
-     * Defaults to the application language. A `language` in [[clientOptions]] wins over it.
+     * It wins over a `language` in [[clientOptions]] and [[defaultClientOptions]]; without any of them, the
+     * application language is used.
      */
     public ?string $language = null;
     /**
@@ -84,7 +85,8 @@ class Yahe extends InputWidget
      * ],
      * ```
      *
-     * The widget's properties ([[theme]], [[imageUploadUrl]], ...) and [[clientOptions]] win over them.
+     * [[clientOptions]] and the widget's properties ([[language]], [[theme]], [[imageUploadUrl]], ...) win
+     * over them.
      * The options are combined with [[ArrayHelper::merge()]]: nested options are merged by key (`events`,
      * `imageUploadParams`, ...), and lists such as `toolbarButtons` are appended to. To replace a list of the
      * defaults, wrap it in [[\yii\helpers\ReplaceArrayValue]]:
@@ -93,7 +95,8 @@ class Yahe extends InputWidget
     public array $defaultClientOptions = [];
     /**
      * @var array options for yahe, see https://github.com/Sandritsch91/yahe/blob/main/docs/options.md.
-     * Use [[JsExpression]] for callbacks. They win over [[defaultClientOptions]].
+     * Use [[JsExpression]] for callbacks. They win over [[defaultClientOptions]]; the widget's properties
+     * ([[language]], [[theme]], [[imageUploadUrl]], [[fileUploadUrl]]) win over them.
      */
     public array $clientOptions = [];
     /**
@@ -117,12 +120,18 @@ class Yahe extends InputWidget
     }
 
     /**
-     * Returns the options passed to yahe: [[defaultClientOptions]], the options set through the widget's
-     * properties and [[clientOptions]], plus [[clientEvents]] and the CSRF token for uploads.
+     * Returns the options passed to yahe, plus [[clientEvents]] and the CSRF token for uploads.
+     *
+     * Later ones win: the application language, [[defaultClientOptions]], [[clientOptions]], then the options
+     * set through the widget's properties ([[language]], [[theme]], [[imageUploadUrl]], [[fileUploadUrl]]; only
+     * those that are set).
      */
     public function getClientOptions(): array
     {
-        $options = ['language' => $this->language ?? Yii::$app->language];
+        $options = [];
+        if ($this->language !== null) {
+            $options['language'] = $this->language;
+        }
         if ($this->theme !== null) {
             $options['theme'] = $this->theme;
         }
@@ -132,7 +141,12 @@ class Yahe extends InputWidget
         if ($this->fileUploadUrl !== null) {
             $options['fileUploadURL'] = Url::to($this->fileUploadUrl);
         }
-        $options = ArrayHelper::merge($this->defaultClientOptions, $options, $this->clientOptions);
+        $options = ArrayHelper::merge(
+            ['language' => Yii::$app->language],
+            $this->defaultClientOptions,
+            $this->clientOptions,
+            $options,
+        );
 
         foreach ($this->clientEvents as $event => $handler) {
             $options['events'][$event] = $handler instanceof JsExpression ? $handler : new JsExpression($handler);

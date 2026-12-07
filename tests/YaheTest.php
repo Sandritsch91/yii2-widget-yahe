@@ -58,15 +58,44 @@ class YaheTest extends TestCase
         $this->assertSame(['yahe.umd.js', 'yahe-i18n.umd.js'], $this->getBundle(YaheAsset::class)->js);
     }
 
-    public function testClientOptionsWin(): void
+    public function testPropertiesWinOverClientOptions(): void
     {
         Yahe::widget([
             'name' => 'message',
             'theme' => 'auto',
-            'clientOptions' => ['language' => 'it', 'heightMin' => 200, 'theme' => 'dark'],
+            'imageUploadUrl' => '/img',
+            'csrf' => false,
+            'clientOptions' => ['language' => 'it', 'heightMin' => 200, 'theme' => 'dark', 'imageUploadURL' => '/x'],
         ]);
 
-        $this->assertStringContainsString('{"language":"it","theme":"dark","heightMin":200}', $this->getJs());
+        $this->assertSame(
+            ['language' => 'it', 'heightMin' => 200, 'theme' => 'auto', 'imageUploadURL' => '/img'],
+            $this->getOptions()
+        );
+    }
+
+    public function testLanguageOrder(): void
+    {
+        $this->mockApplication(['container' => ['definitions' => [Yahe::class => [
+            'defaultClientOptions' => ['language' => 'fr'],
+        ]]]]);
+
+        // the application language (de-CH) < defaultClientOptions < clientOptions < the property
+        Yahe::widget(['name' => 'a']);
+        $this->assertSame(['language' => 'fr'], $this->getOptions());
+
+        $this->mockApplication(['container' => ['definitions' => [Yahe::class => [
+            'defaultClientOptions' => ['language' => 'fr'],
+        ]]]]);
+        Yahe::widget(['name' => 'b', 'clientOptions' => ['language' => 'it']]);
+        $this->assertSame(['language' => 'it'], $this->getOptions());
+
+        $this->mockApplication(['container' => ['definitions' => [Yahe::class => [
+            'defaultClientOptions' => ['language' => 'fr'],
+        ]]]]);
+        Yahe::widget(['name' => 'c', 'language' => 'en', 'clientOptions' => ['language' => 'it']]);
+        $this->assertSame(['language' => 'en'], $this->getOptions());
+        $this->assertSame(['yahe.umd.js'], $this->getBundle(YaheAsset::class)->js);
     }
 
     public function testDefaultClientOptionsFromTheContainer(): void
@@ -94,9 +123,9 @@ class YaheTest extends TestCase
         ]);
 
         $this->assertStringContainsString(
-            '{"heightMin":100,"theme":"light","toolbarButtons":["bold"],"pluginsDisabled":["video","autosave"],'
-            . '"imageUploadParams":{"a":"1","b":"2"},'
-            . '"events":{"focus":function () { f(); },"blur":function () { b(); }},"language":"de-CH"}',
+            '{"language":"de-CH","heightMin":100,"theme":"light","toolbarButtons":["bold"],'
+            . '"pluginsDisabled":["video","autosave"],"imageUploadParams":{"a":"1","b":"2"},'
+            . '"events":{"focus":function () { f(); },"blur":function () { b(); }}}',
             $this->getJs()
         );
     }

@@ -50,7 +50,7 @@ In JavaScript, the editor of a textarea is `yahe.Yahe.getInstance(document.getEl
 
 | Property | Default | Description |
 |---|---|---|
-| `language` | application language | Language of the UI, passed to yahe as is; yahe falls back from `de-CH` to `de`, then English. |
+| `language` | `null` (application language) | Language of the UI, passed to yahe as is; yahe falls back from `de-CH` to `de`, then English. |
 | `theme` | `null` (light) | `light`, `dark` or `auto` (follows the operating system). |
 | `imageUploadUrl` | `null` | Endpoint for images, a route for `Url::to()`. Without it, images are embedded as data URLs. |
 | `fileUploadUrl` | `null` | Endpoint for file attachments. Without it, yahe does not offer to insert files. |
@@ -58,7 +58,7 @@ In JavaScript, the editor of a textarea is `yahe.Yahe.getInstance(document.getEl
 | `bootstrapTheme` | `false` | Load yahe's Bootstrap 5 theme. |
 | `bootstrapAsset` | `null` | Bundle with Bootstrap's stylesheet, e.g. `yii\bootstrap5\BootstrapAsset`, so the theme loads after it. |
 | `defaultClientOptions` | `[]` | Options for every editor of the application, see [Defaults](#defaults). |
-| `clientOptions` | `[]` | [yahe options](https://github.com/Sandritsch91/yahe/blob/main/docs/options.md); they win over the properties above and `defaultClientOptions`. |
+| `clientOptions` | `[]` | [yahe options](https://github.com/Sandritsch91/yahe/blob/main/docs/options.md); they win over `defaultClientOptions`, the properties above win over them. |
 | `clientEvents` | `[]` | Handlers for [yahe events](https://github.com/Sandritsch91/yahe/blob/main/docs/events.md); `this` is the editor. |
 
 ```php
@@ -98,8 +98,16 @@ advanced template) through the DI container:
 ],
 ```
 
-A widget's properties (`theme`, `language`, `imageUploadUrl`, ...) and its `clientOptions` win over
-`defaultClientOptions`. The options are combined with `ArrayHelper::merge()`: nested options are merged by key
+The order, later ones win:
+
+1. the application language
+2. `defaultClientOptions`
+3. `clientOptions`
+4. the widget's properties (`language`, `theme`, `imageUploadUrl`, `fileUploadUrl`), if set
+
+A property set in the container definition is a property too, so it also wins over `clientOptions`.
+
+The options are combined with `ArrayHelper::merge()`: nested options are merged by key
 (`events`, `imageUploadParams`, ...), and lists such as `toolbarButtons` are **appended to**. To replace a list of
 the defaults in one widget, wrap it in `ReplaceArrayValue`:
 
@@ -111,8 +119,7 @@ echo $form->field($model, 'reply')->widget(Yahe::class, [
 ]);
 ```
 
-`UnsetArrayValue` removes an option of the defaults. To use another language than the application's, set the
-widget's `language` in the container definition rather than in `defaultClientOptions`.
+`UnsetArrayValue` removes an option of the defaults.
 
 ### Uploads
 
